@@ -80,13 +80,19 @@ export default function SignInComponent({
         body: JSON.stringify({ credential: credentialResponse.credential }),
       });
 
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        setError("Google sign in failed");
+        const message =
+          data?.credential?.[0] ||
+          data?.detail ||
+          data?.error ||
+          "Google sign in failed";
+        setError(message);
         setIsLoading(false);
         return;
       }
 
-      const data = await res.json();
       setAuthCookies(data.access, data.refresh);
       router.push(redirectTo);
     } catch (err) {

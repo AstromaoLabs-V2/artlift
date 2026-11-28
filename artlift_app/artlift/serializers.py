@@ -3,6 +3,7 @@ from datetime import timezone
 from django.conf import settings
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests as google_requests
+from google.auth.exceptions import GoogleAuthError
 from rest_framework import serializers
 from django.contrib.auth import get_user_model, authenticate
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
@@ -64,10 +65,17 @@ class GoogleAuthSerializer(serializers.Serializer):
     def validate_credential(self, credential):
         try:
             payload = google_id_token.verify_oauth2_token(
-                credential, google_requests.Request(), settings.GOOGLE_CLIENT_ID
+                credential,
+                google_requests.Request(),
+                settings.GOOGLE_CLIENT_ID,
+                clock_skew_in_seconds=10,
             )
         except ValueError:
             raise serializers.ValidationError("Invalid Google credential")
+        except GoogleAuthError:
+            raise serializers.ValidationError(
+                "Could not verify Google credential. Please try again."
+            )
 
         if not payload.get("email_verified"):
             raise serializers.ValidationError("Google email is not verified")

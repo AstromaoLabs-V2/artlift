@@ -107,10 +107,15 @@ class GoogleLoginView(APIView):
         user = User.objects.filter(google_sub=google_sub).first()
 
         if not user:
-            user = User.objects.filter(email=email).first()
-            if user:
-                user.google_sub = google_sub
-                user.save(update_fields=['google_sub'])
+            # Never attach a Google login to an existing email/password account
+            # just because the email matches: normal signup does not verify
+            # emails, so that account may have been created by someone else.
+            if User.objects.filter(email__iexact=email).exists():
+                return Response(
+                    {"error": "An account with this email already exists. "
+                              "Please log in with your username and password."},
+                    status=status.HTTP_409_CONFLICT,
+                )
             else:
                 base_username = email.split('@')[0]
                 username = base_username
